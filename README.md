@@ -91,3 +91,11 @@ All traces are synthetic, and model accuracy is an input parameter. The simulato
 ## License
 
 Project-owned code, notes and synthetic examples use the [MIT License](LICENSE). Linked papers and third-party material keep their own rights; full paper PDFs and third-party code are not redistributed.
+
+## Inspect scheduling policies
+
+List the runnable policies with their retention, admission, preload and control settings before choosing a manual case.
+
+```sh
+python run_lab.py --list-policies
+```
