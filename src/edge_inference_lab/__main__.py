@@ -1,5 +1,6 @@
 """python -m edge_inference_lab: reproducible local experiments."""
 import argparse
+from dataclasses import asdict
 import json
 import sys
 from pathlib import Path
@@ -19,8 +20,14 @@ def main(argv=None):
     parser.add_argument("--policy", choices=[p.name for p in study_policies()], help="manual-case policy; requires --requests")
     parser.add_argument("--audit", type=Path, help="reconstruct a saved JSONL event ledger")
     parser.add_argument("--verify", type=Path, help="regenerate all runs and verify recorded results")
+    parser.add_argument("--list-policies", action="store_true", help="show runnable policies and their settings as JSON")
     args = parser.parse_args(argv)
     try:
+        if args.list_policies:
+            if any((args.config, args.output, args.requests, args.policy, args.audit, args.verify, args.save_all_events)):
+                parser.error("--list-policies is a standalone operation")
+            print(json.dumps([asdict(policy) for policy in study_policies()], indent=2))
+            return 0
         if args.policy is not None and args.requests is None:
             parser.error("--policy requires --requests")
         if args.verify:
