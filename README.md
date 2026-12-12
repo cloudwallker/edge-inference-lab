@@ -108,3 +108,5 @@ Pass the output directory from a `--requests` run to `--verify`. The verifier ch
 python run_lab.py --config configs/retention-case.json --requests data/examples/retention-case.csv --policy pd_theta_4 --output saved-case
 python run_lab.py --verify saved-case
 ```
+
+Add `--by-slot` to `--audit` to get the original `summary` plus chronological `slots`. Each slot includes accepted and qualified counts, rejection reasons, profit and capacity indicators. Idle slots stay visible. A duplicate slot ending or a request without its slot ending stops the breakdown.

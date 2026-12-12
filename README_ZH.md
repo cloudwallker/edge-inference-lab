@@ -108,3 +108,5 @@ python run_lab.py --list-policies
 python run_lab.py --config configs/retention-case.json --requests data/examples/retention-case.csv --policy pd_theta_4 --output saved-case
 python run_lab.py --verify saved-case
 ```
+
+给 `--audit` 加上 `--by-slot`，会同时返回原汇总 `summary` 和按时间排序的 `slots`。每个时隙列出接纳数、达标数、拒绝原因、利润和容量指标，保留空闲时段。时隙结束记录重复或请求缺少对应结束记录时停止生成明细。

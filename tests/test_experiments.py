@@ -34,6 +34,37 @@ class ExperimentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ledger"):
             self.summarize(corrupt)
 
+    def test_cli_slot_audit_preserves_totals_counts_rejections_and_flags_broken_ledgers(self):
+        events = simulate(one_node_config(True), burst(0) + burst(2, 2, accuracy=1),
+                          Policy("test")).events
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "events.jsonl"
+            command = [sys.executable, "-m", "edge_inference_lab", "--audit", str(path)]
+
+            def save(rows):
+                path.write_text("\n".join(json.dumps(e) for e in rows), encoding="utf8")
+
+            save(reversed(events))
+            original = json.loads(subprocess.check_output(command))
+            audited = json.loads(subprocess.check_output(command + ["--by-slot"]))
+            self.assertEqual(audited["summary"], original)
+            rows = audited["slots"]
+            self.assertEqual([r["slot"] for r in rows], list(range(8)))
+            self.assertEqual(rows[1]["requests"], 0)
+            self.assertEqual(rows[2]["rejected_by_reason"], {"accuracy": 2})
+            for key in ("accepted", "qualified", "requests", "profit"):
+                self.assertAlmostEqual(sum(r[key] for r in rows), original[key])
+            end = next(e for e in events if e["kind"] == "slot_end" and e["slot"] == 0)
+            for broken in ([*events, end], [e for e in events if e != end]):
+                save(broken)
+                result = subprocess.run(command + ["--by-slot"], capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b"slot_end", result.stderr)
+                self.assertNotIn(b"Traceback", result.stderr)
+            for flags in (["--by-slot"], ["--audit", str(path), "--verify", temp]):
+                result = subprocess.run(command[:3] + flags, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+
     def test_selection_uses_development_rows_only(self):
         rows = [{"phase": "development", "policy": "pd_theta_2", "profit": 1},
                 {"phase": "development", "policy": "pd_theta_4", "profit": 2},

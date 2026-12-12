@@ -39,14 +39,22 @@ def summarize(events):
     return summary
 
 
-def by_slot(events):
-    slot_events = {e["slot"]: e for e in events if e["kind"] == "slot_end"}
+def by_slot(events, *, include_rejections=False):
+    slot_events = {}
+    for event in events:
+        if event["kind"] == "slot_end":
+            slot = event["slot"]
+            if type(slot) is not int or slot < 0 or slot in slot_events:
+                raise ValueError("ledger: duplicate or invalid slot_end")
+            slot_events[slot] = event
     grouped = {slot: [] for slot in slot_events}
     for event in events:
         if event["kind"] == "request":
+            if type(event["slot"]) is not int or event["slot"] not in grouped:
+                raise ValueError("ledger: request missing its slot_end")
             grouped[event["slot"]].append(event)
     rows = []
-    for slot, state in slot_events.items():
+    for slot, state in sorted(slot_events.items()):
         requests = grouped[slot]
         count = len(requests)
         rows.append({"slot": slot, "requests": count,
@@ -54,4 +62,9 @@ def by_slot(events):
                      "qualified_ratio": sum(r["qualified"] for r in requests) / count if count else 0,
                      "idle_vcpu": state["idle_vcpu"], "resource_violation_vcpu": state["resource_violation_vcpu"],
                      "warm_slot_violation": state["warm_slot_violation"]})
+        if include_rejections:
+            reasons = Counter(r["reason"] for r in requests if not r["accepted"])
+            rows[-1].update(accepted=sum(r["accepted"] for r in requests),
+                            qualified=sum(r["qualified"] for r in requests),
+                            rejected_by_reason=dict(reasons))
     return rows

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .config import load_config
 from .experiments import load_requests, read_ledger, run_case, run_study, verify_study
-from .metrics import summarize
+from .metrics import by_slot, summarize
 from .policies import study_policies
 
 
@@ -18,11 +18,16 @@ def main(argv=None):
     parser.add_argument("--save-all-events", action="store_true", help="save every run ledger instead of the representative subset")
     parser.add_argument("--requests", type=Path, help="seven-field CSV for a manual case")
     parser.add_argument("--policy", choices=[p.name for p in study_policies()], help="manual-case policy; requires --requests")
+    parser.add_argument("--by-slot", action="store_true", help="include a chronological breakdown with --audit")
     parser.add_argument("--audit", type=Path, help="reconstruct a saved JSONL event ledger")
     parser.add_argument("--verify", type=Path, help="replay a saved study or manual case and verify recorded results")
     parser.add_argument("--list-policies", action="store_true", help="show runnable policies and their settings as JSON")
     args = parser.parse_args(argv)
     try:
+        if args.by_slot and not args.audit:
+            parser.error("--by-slot requires --audit")
+        if args.audit and any((args.verify, args.config, args.output, args.requests, args.policy, args.save_all_events)):
+            parser.error("--audit only accepts --by-slot")
         if args.list_policies:
             if any((args.config, args.output, args.requests, args.policy, args.audit, args.verify, args.save_all_events)):
                 parser.error("--list-policies is a standalone operation")
@@ -34,7 +39,11 @@ def main(argv=None):
             print(json.dumps(verify_study(args.verify), indent=2))
             return 0
         if args.audit:
-            print(json.dumps(summarize(read_ledger(args.audit)), indent=2))
+            events = read_ledger(args.audit)
+            report = summarize(events)
+            if args.by_slot:
+                report = {"summary": report, "slots": by_slot(events, include_rejections=True)}
+            print(json.dumps(report, indent=2))
             return 0
         if args.config is None or args.output is None:
             parser.error("--config and --output are required unless --audit is used")
