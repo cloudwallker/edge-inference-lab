@@ -11,6 +11,16 @@ from edge_inference_lab.simulation import simulate
 
 
 class ExperimentTests(unittest.TestCase):
+    def test_slot_selection_keeps_global_link_checks(self):
+        from edge_inference_lab.metrics import by_slot
+        events = [dict(kind="slot_end", slot=i, idle_vcpu=0, resource_violation_vcpu=0,
+                       warm_slot_violation=0) for i in range(4)]
+        self.assertEqual([r["slot"] for r in by_slot(events, slots=[3, 1, 1])], [1, 3])
+        with self.assertRaises(ValueError):
+            by_slot(events, slots=[4])
+        with self.assertRaises(ValueError):
+            by_slot(events + [dict(kind="request", slot=4)], slots=[1])
+
     def setUp(self):
         from edge_inference_lab.metrics import summarize
         from edge_inference_lab.experiments import run_study, select_fixed_theta

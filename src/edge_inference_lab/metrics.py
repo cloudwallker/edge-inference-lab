@@ -39,7 +39,11 @@ def summarize(events):
     return summary
 
 
-def by_slot(events, *, include_rejections=False):
+def by_slot(events, *, include_rejections=False, slots=None):
+    """Validate slot links globally, then aggregate just the selected intervals."""
+    selected = None if slots is None else set(slots)
+    if selected is not None and any(type(x) is not int or x < 0 for x in selected):
+        raise ValueError("ledger: slot IDs must be nonnegative integers")
     slot_events = {}
     for event in events:
         if event["kind"] == "slot_end":
@@ -47,14 +51,18 @@ def by_slot(events, *, include_rejections=False):
             if type(slot) is not int or slot < 0 or slot in slot_events:
                 raise ValueError("ledger: duplicate or invalid slot_end")
             slot_events[slot] = event
-    grouped = {slot: [] for slot in slot_events}
+    if selected is not None and selected.difference(slot_events):
+        raise ValueError("ledger: unknown slot")
+    grouped = {slot: [] for slot in (slot_events if selected is None else selected)}
     for event in events:
         if event["kind"] == "request":
-            if type(event["slot"]) is not int or event["slot"] not in grouped:
+            if type(event["slot"]) is not int or event["slot"] not in slot_events:
                 raise ValueError("ledger: request missing its slot_end")
-            grouped[event["slot"]].append(event)
+            if event["slot"] in grouped:
+                grouped[event["slot"]].append(event)
     rows = []
-    for slot, state in sorted(slot_events.items()):
+    for slot in sorted(grouped):
+        state = slot_events[slot]
         requests = grouped[slot]
         count = len(requests)
         rows.append({"slot": slot, "requests": count,

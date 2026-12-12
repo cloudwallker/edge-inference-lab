@@ -22,12 +22,15 @@ def main(argv=None):
     parser.add_argument("--audit", type=Path, help="reconstruct a saved JSONL event ledger")
     parser.add_argument("--verify", type=Path, help="replay a saved study or manual case and verify recorded results")
     parser.add_argument("--list-policies", action="store_true", help="show runnable policies and their settings as JSON")
+    parser.add_argument("--slot", action="append", type=int, help="restrict audit details to a slot ID (repeatable)")
     args = parser.parse_args(argv)
+    if args.slot is not None and not args.by_slot:
+        parser.error("--slot requires --by-slot")
     try:
         if args.by_slot and not args.audit:
             parser.error("--by-slot requires --audit")
         if args.audit and any((args.verify, args.config, args.output, args.requests, args.policy, args.save_all_events)):
-            parser.error("--audit only accepts --by-slot")
+            parser.error("--audit accepts --by-slot and --slot")
         if args.list_policies:
             if any((args.config, args.output, args.requests, args.policy, args.audit, args.verify, args.save_all_events)):
                 parser.error("--list-policies is a standalone operation")
@@ -42,7 +45,7 @@ def main(argv=None):
             events = read_ledger(args.audit)
             report = summarize(events)
             if args.by_slot:
-                report = {"summary": report, "slots": by_slot(events, include_rejections=True)}
+                report = {"summary": report, "slots": by_slot(events, include_rejections=True, slots=args.slot)}
             print(json.dumps(report, indent=2))
             return 0
         if args.config is None or args.output is None:

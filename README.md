@@ -110,3 +110,7 @@ python run_lab.py --verify saved-case
 ```
 
 Add `--by-slot` to `--audit` to get the original `summary` plus chronological `slots`. Each slot includes accepted and qualified counts, rejection reasons, profit and capacity indicators. Idle slots stay visible. A duplicate slot ending or a request without its slot ending stops the breakdown.
+
+## Inspect a few time slots
+
+Add `--by-slot --slot 2 --slot 7` to a ledger audit. The summary covers the entire ledger. Detail rows use the requested IDs once each in chronological order. Unknown IDs fail.
