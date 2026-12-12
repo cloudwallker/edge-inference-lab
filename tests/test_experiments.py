@@ -110,6 +110,31 @@ class ExperimentTests(unittest.TestCase):
             summary = json.loads((output / "summary.json").read_text(encoding="utf8"))
             self.assertEqual(summary["accepted"], 8)
             self.assertEqual(summary["created_extra"], 1)
+            verify = [sys.executable, str(root / "run_lab.py"), "--verify", str(output)]
+            report = json.loads(subprocess.check_output(verify, cwd=temp))
+            self.assertEqual(report["status"], "match")
+            self.assertEqual(report["checked_runs"], 1)
+            self.assertEqual(report["policy"], "pd_theta_4")
+            self.assertEqual(report["checked_requests"], summary["requests"])
+
+            # A file hash alone cannot prove that the saved totals follow from the trace.
+            import hashlib
+            summary["accepted"] = 0
+            artifact = output / "summary.json"
+            artifact.write_text(json.dumps(summary), encoding="utf8")
+            manifest = output / "metadata.json"
+            metadata = json.loads(manifest.read_text(encoding="utf8"))
+            metadata["files_sha256"]["summary.json"] = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps(metadata), encoding="utf8")
+            failed = subprocess.run(verify, cwd=temp, capture_output=True)
+            self.assertEqual(failed.returncode, 2)
+            self.assertIn(b"manual summary differs", failed.stderr)
+
+            del metadata["files_sha256"]["events.jsonl"]
+            manifest.write_text(json.dumps(metadata), encoding="utf8")
+            failed = subprocess.run(verify, cwd=temp, capture_output=True)
+            self.assertEqual(failed.returncode, 2)
+            self.assertIn(b"incomplete manual case", failed.stderr)
 
     def test_csv_duplicate_headers_and_ragged_rows_are_rejected(self):
         from edge_inference_lab.experiments import load_requests

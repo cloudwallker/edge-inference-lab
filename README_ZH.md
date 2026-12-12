@@ -99,3 +99,12 @@ flowchart LR
 ```sh
 python run_lab.py --list-policies
 ```
+
+## 复核单次手动实验
+
+将 `--requests` 生成的实验目录传给 `--verify`，即可核验四个文件的哈希值，再按保存的策略重放请求，逐一比对事件账本及汇总指标。复核过程不写入原目录，不比较耗时与内存。
+
+```sh
+python run_lab.py --config configs/retention-case.json --requests data/examples/retention-case.csv --policy pd_theta_4 --output saved-case
+python run_lab.py --verify saved-case
+```

@@ -19,7 +19,7 @@ def main(argv=None):
     parser.add_argument("--requests", type=Path, help="seven-field CSV for a manual case")
     parser.add_argument("--policy", choices=[p.name for p in study_policies()], help="manual-case policy; requires --requests")
     parser.add_argument("--audit", type=Path, help="reconstruct a saved JSONL event ledger")
-    parser.add_argument("--verify", type=Path, help="regenerate all runs and verify recorded results")
+    parser.add_argument("--verify", type=Path, help="replay a saved study or manual case and verify recorded results")
     parser.add_argument("--list-policies", action="store_true", help="show runnable policies and their settings as JSON")
     args = parser.parse_args(argv)
     try:

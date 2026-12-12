@@ -99,3 +99,12 @@ List the runnable policies with their retention, admission, preload and control 
 ```sh
 python run_lab.py --list-policies
 ```
+
+## Replay a manual case
+
+Pass the output directory from a `--requests` run to `--verify`. The verifier checks all four artifact hashes and replays the saved requests with the recorded policy. It compares the event ledger and summary with the replay and leaves the files untouched. Timing and memory are excluded.
+
+```sh
+python run_lab.py --config configs/retention-case.json --requests data/examples/retention-case.csv --policy pd_theta_4 --output saved-case
+python run_lab.py --verify saved-case
+```

@@ -13,7 +13,7 @@ from pathlib import Path
 from . import __version__
 from .domain import Request
 from .metrics import by_slot, summarize
-from .policies import Bounds, study_policies
+from .policies import Bounds, Policy, study_policies
 from .report import aggregate, paired_differences, plot_matrix, plot_switch, write_csv, write_summary
 from .simulation import simulate
 from .traces import generate_traces, trace_hash
@@ -167,17 +167,43 @@ def load_requests(path):
     return rows
 
 
+def _verify_case(path, metadata, config):
+    requests = load_requests(path / "requests.csv")
+    if trace_hash(requests) != metadata["trace_sha256"]:
+        raise ValueError("replay: manual trace hash differs")
+    policy = Policy(**metadata["policy"])
+    events = simulate(config, requests, policy).events
+    ledger = read_ledger(path / "events.jsonl")
+    if digest(events) != metadata["ledger_sha256"] or digest(ledger) != digest(events):
+        raise ValueError("replay: manual event hash differs")
+    summary = json.loads((path / "summary.json").read_text(encoding="utf8"))
+    if digest(summary) != digest(summarize(events)):
+        raise ValueError("replay: manual summary differs")
+    return {"status": "match", "experiment": "manual_case", "policy": policy.name,
+            "checked_runs": 1, "checked_requests": len(requests),
+            "recorded_package_sha256": metadata["environment"]["source_sha256"],
+            "verified_package_sha256": source_hash(), "config_sha256": metadata["config_sha256"],
+            "verification": "artifact hashes, request trace, replayed ledger and summary"}
+
+
 def verify_study(directory, progress=None):
     """Recompute every recorded run without profiling, checking hashes and scalars."""
     from .config import load_config
     path = Path(directory)
     metadata = json.loads((path / "metadata.json").read_text(encoding="utf8"))
+    manual = metadata.get("experiment") == "manual_case"
+    if manual:
+        required = {"config.json", "events.jsonl", "requests.csv", "summary.json"}
+        if metadata["status"] != "complete" or set(metadata["files_sha256"]) != required:
+            raise ValueError("manifest: incomplete manual case")
     for name, expected in metadata["files_sha256"].items():
         if hashlib.sha256((path / name).read_bytes()).hexdigest() != expected:
             raise ValueError(f"manifest: changed artifact {name}")
     config = load_config(path / "config.json")
     if digest(config.raw) != metadata["config_sha256"]:
         raise ValueError("manifest: configuration differs")
+    if manual:
+        return _verify_case(path, metadata, config)
     with (path / "runs.csv").open(encoding="utf8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     policies = {p.name: p for p in study_policies()}
